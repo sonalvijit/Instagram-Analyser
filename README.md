@@ -4,9 +4,13 @@ On the first launch, the app imports the bundled Instagram export ZIP into a loc
 
 The page has five groups: **Unclassified**, **Want to follow**, **Don’t want to follow**, **Not found**, and **Will decide later**. Open the floating **Sessions** menu with **Ctrl+S** or the button in the upper-right corner. Click **Import ZIP** to add another export as its own session, choose a saved session from the dropdown, and rename the selected session. Existing `classifications.json` choices are copied into the first imported session.
 
+When at least two exports are saved, **What changed?** compares their follower and following lists. Choose which export is earlier and later to see accounts gained or lost. Follower names are saved for exports imported after this feature was added; the bundled export can be filled from its ZIP automatically.
+
 Use **Move to unclassified** to undo a classification. You can also classify the selected account from the profile preview area. Click a username to try loading its profile frame; profiles are loaded only when selected. The preview indicates whether the account appears in the imported followers list.
 
 The selected account’s profile preview also shows whether it appears in your exported followers list.
+
+Use **Likes & saves** or **Ctrl+Shift+L** to browse liked posts, saved posts, saved-collection items, and story likes from each export. Search by creator, caption, or collection, and load more items as needed. Choose **Preview** to load a public post or reel embed inside the popup; Instagram stories remain link-only. Instagram controls whether a post can be embedded.
 
 ## Run it
 

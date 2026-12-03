@@ -8,6 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
   <style>
     :root { color-scheme:light; --ink:#202333; --muted:#73788b; --line:#e8e9f0; --accent:#7656e8; }
     * { box-sizing:border-box; }
@@ -21,15 +24,87 @@
     .stat { min-width:145px; padding:12px 17px; border:1px solid var(--line); border-radius:14px; background:#fff; }
     .stat strong { display:block; font-size:22px; letter-spacing:-.03em; }
     .stat span { color:var(--muted); font-size:13px; }
-    .session-backdrop { position:fixed; inset:0; z-index:119; background:#17132655; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+    .comparison { margin:0 0 20px; padding:18px; }
+    .comparison-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+    .comparison-head h2 { margin:0; font-size:17px; }
+    .comparison-head p { margin:3px 0 0; color:var(--muted); font-size:13px; }
+    .comparison-selectors { display:flex; align-items:end; gap:8px; flex-wrap:wrap; }
+    .comparison-selectors label { display:grid; gap:4px; color:var(--muted); font-size:11px; font-weight:700; }
+    .comparison-selectors .native-select-hidden { position:absolute; width:1px; height:1px; padding:0; opacity:0; pointer-events:none; }
+    .pretty-select { position:relative; width:min(220px,32vw); }
+    .pretty-select-trigger { display:flex; width:100%; min-height:40px; align-items:center; justify-content:space-between; gap:12px; padding:7px 11px; border:1px solid #ded8f4; border-radius:11px; background:linear-gradient(180deg,#fff,#fbfaff); color:var(--ink); box-shadow:0 2px 5px #32225408; font:600 12px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; text-align:left; cursor:pointer; transition:border-color .15s,box-shadow .15s,background .15s; }
+    .pretty-select-trigger:hover,.pretty-select-trigger[aria-expanded="true"] { border-color:#a993f2; box-shadow:0 0 0 3px #7656e814; background:#fff; }
+    .pretty-select-trigger:focus-visible,.pretty-option:focus-visible { outline:3px solid #7656e855; outline-offset:2px; }
+    .pretty-select-value { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pretty-options { position:absolute; z-index:130; top:calc(100% + 7px); left:0; display:grid; width:max(100%,260px); max-width:min(360px,calc(100vw - 64px)); max-height:min(260px,calc(100vh - 220px)); overflow:auto; padding:5px; border:1px solid #e5e0f4; border-radius:13px; background:#fff; box-shadow:0 16px 38px #24183d2a,0 3px 9px #32225412; }
+    .pretty-options[hidden] { display:none; }
+    .pretty-option { width:100%; padding:9px 10px; border:0; border-radius:8px; background:transparent; color:var(--ink); font:500 12px/1.4 Inter,ui-sans-serif,system-ui,sans-serif; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
+    .pretty-option:hover,.pretty-option[aria-selected="true"] { background:#f2eeff; color:#6041d2; }
+    .comparison-selectors > button { min-height:38px; padding:7px 12px; border:0; border-radius:9px; background:var(--accent); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+    .change-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .change-card { padding:13px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+    .change-card h3 { margin:0 0 8px; font-size:14px; }
+    .change-counts { display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:12px; }
+    .change-counts strong { color:var(--ink); }
+    .change-details { margin-top:9px; }
+    .change-details summary { color:var(--accent); font-size:12px; font-weight:700; cursor:pointer; }
+    .change-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:8px; }
+    .change-list h4 { margin:0 0 4px; color:var(--muted); font-size:11px; }
+    .change-list ul { margin:0; padding-left:17px; font-size:12px; }
+    .change-list a { color:var(--ink); text-decoration:none; }
+    .change-list a:hover { color:var(--accent); }
+    .comparison-empty { padding:14px; border:1px dashed var(--line); border-radius:12px; color:var(--muted); font-size:13px; }
+    .comparison-menu { width:min(840px,calc(100vw - 32px)); }
+    .menu-toolbar { position:fixed; top:18px; right:22px; z-index:120; display:flex; align-items:center; gap:10px; }
+    .activity-menu { display:flex; width:min(1500px,calc(100vw - 20px)); height:min(960px,calc(100vh - 24px)); max-height:none; flex-direction:column; overflow:hidden; padding:clamp(16px,2vw,32px); }
+    .activity-toolbar { display:grid; grid-template-columns:1fr; gap:12px; margin-bottom:12px; }
+    .activity-tabs { display:flex; gap:7px; overflow-x:auto; padding:2px; }
+    .activity-tab { flex:none; padding:7px 11px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--muted); font:700 12px Inter,ui-sans-serif,system-ui,sans-serif; cursor:pointer; }
+    .activity-tab[aria-pressed="true"] { border-color:#c9c0f4; background:#f2eeff; color:#6041d2; }
+    .activity-search { width:100%; min-height:40px; }
+    .activity-status { margin:0 0 8px; color:var(--muted); font-size:12px; }
+    .activity-preview { margin:0 0 12px; padding:12px; border:1px solid #e5e0f4; border-radius:13px; background:#fbfaff; }
+    .activity-preview[hidden] { display:none; }
+    .activity-preview-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; color:var(--muted); font-size:12px; font-weight:650; }
+    .activity-preview-close { padding:5px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--muted); font:inherit; cursor:pointer; }
+    .activity-embed { min-height:80px; overflow:auto; }
+    .activity-embed blockquote { margin:0 auto !important; }
+    .activity-list { display:grid; flex:1; min-height:0; grid-template-columns:minmax(0,1fr); align-content:start; gap:10px; max-height:none; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
+    .activity-list::-webkit-scrollbar { display:none; }
+    .activity-card { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+    .activity-card-main { flex:1; min-width:0; }
+    .activity-card-main strong { display:block; overflow:hidden; color:var(--ink); font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+    .activity-card-main span { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
+    .activity-type { display:inline-flex !important; width:max-content; margin-top:5px !important; padding:2px 7px; border:1px solid #e5defb; border-radius:999px; background:#f7f4ff; color:#6749d2 !important; font-size:10px !important; font-weight:750; }
+    .activity-card-main p { display:-webkit-box; min-width:0; overflow:hidden; margin:5px 0 0; color:#555970; font-size:12px; line-clamp:3; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+    .activity-open { flex:none; padding:7px 10px; border-radius:9px; background:#f2eeff; color:#6041d2; font-size:12px; font-weight:700; text-decoration:none; }
+    .activity-actions { display:flex; flex:none; align-items:center; gap:7px; }
+    .activity-preview-button { padding:7px 10px; border:1px solid #ded8f4; border-radius:9px; background:#fff; color:#6041d2; font:700 12px Inter,ui-sans-serif,system-ui,sans-serif; cursor:pointer; }
+    .activity-preview-button:hover { background:#f2eeff; }
+    .activity-more { display:block; margin:12px auto 0; padding:8px 14px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); font:700 12px Inter,ui-sans-serif,system-ui,sans-serif; cursor:pointer; }
+    .activity-more[hidden] { display:none; }
+    @media(max-width:640px) { .change-grid { grid-template-columns:1fr; } .comparison-selectors { width:100%; } .comparison-selectors label { flex:1; min-width:0; } .pretty-select { width:100%; } }
+    .request-list { max-height:min(520px,calc(100vh - 190px)); overflow:auto; padding:0 8px 9px; }
+    .request-row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:12px; margin:4px 0; padding:12px 14px; border:1px solid #eeeaf7; border-radius:14px; background:#fff; transition:background .15s,border-color .15s,transform .15s,box-shadow .15s; }
+    .request-row:hover { transform:translateY(-1px); border-color:#ded6f8; background:#fdfcff; box-shadow:0 5px 15px #33235b0b; }
+    .request-avatar { display:grid; width:38px; height:38px; place-items:center; border:1px solid #e5defb; border-radius:12px; background:linear-gradient(145deg,#f6f2ff,#eae3ff); color:#7051df; font-size:14px; font-weight:800; }
+    .request-name { min-width:0; font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+    .request-name strong,.request-name span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .request-name strong { color:#29283a; font-size:14px; font-weight:750; letter-spacing:-.01em; }
+    .request-name span { margin-top:2px; color:var(--muted); font-size:12px; }
+    .request-open { display:inline-flex; flex:none; align-items:center; gap:7px; padding:8px 12px; border:1px solid #e5defb; border-radius:10px; background:#f7f4ff; color:#6749d2; font-size:12px; font-weight:700; text-decoration:none; transition:background .15s,border-color .15s,color .15s; }
+    .request-open:hover { border-color:#7656e8; background:#7656e8; color:#fff; }
+    .request-empty { padding:14px 10px; color:var(--muted); font-size:13px; }
+    .session-backdrop { position:fixed; inset:0; z-index:119; background:#17132655; backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
     .session-backdrop[hidden] { display:none; }
-    .session-launcher { position:fixed; top:18px; right:22px; z-index:120; }
+    .session-launcher { position:relative; top:auto; right:auto; z-index:auto; }
     .session-toggle { display:flex; align-items:center; gap:10px; padding:10px 13px; border:1px solid #ffffffa8; border-radius:14px; background:linear-gradient(135deg,#8063f2,#6848dd); color:#fff; box-shadow:0 10px 28px #5639bd40; font:inherit; font-weight:750; cursor:pointer; transition:transform .16s,box-shadow .16s; }
     .session-toggle:hover { transform:translateY(-1px); box-shadow:0 13px 30px #5639bd50; }
     .session-icon { display:grid; width:25px; height:25px; place-items:center; border-radius:8px; background:#ffffff28; font-size:16px; }
     .session-toggle kbd { padding:3px 6px; border:1px solid #ffffff4d; border-radius:6px; background:#ffffff1c; color:#fff; font:600 10px ui-sans-serif,system-ui,sans-serif; }
-    .session-menu { position:fixed; top:50%; left:50%; width:min(600px,calc(100vw - 32px)); max-height:min(780px,calc(100vh - 40px)); overflow:auto; padding:28px; border:1px solid #ffffffd9; border-radius:24px; background:linear-gradient(145deg,#fff 0%,#faf8ff 100%); box-shadow:0 28px 90px #24183d55,0 4px 18px #32225418; transform:translate(-50%,-50%); animation:modal-in .18s ease-out; }
+    .session-menu { position:fixed; z-index:121; top:50%; left:50%; width:min(600px,calc(100vw - 32px)); max-height:min(780px,calc(100vh - 40px)); overflow:auto; padding:28px; border:1px solid #ffffffd9; border-radius:24px; background:linear-gradient(145deg,#fff 0%,#faf8ff 100%); box-shadow:0 28px 90px #24183d55,0 4px 18px #32225418; transform:translate(-50%,-50%); animation:modal-in .18s ease-out; }
     .session-menu[hidden] { display:none; }
+    .request-menu { width:min(700px,calc(100vw - 32px)); }
     @keyframes modal-in { from { opacity:0; transform:translate(-50%,-48%) scale(.985); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
     .session-menu-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
     .session-menu-head strong { display:block; font-size:17px; letter-spacing:-.02em; }
@@ -50,7 +125,9 @@
     .session-btn.primary { border:0; background:linear-gradient(135deg,#8063f2,#6848dd); color:#fff; box-shadow:0 7px 15px #7656e82e; }
     .session-divider { height:1px; margin:17px 0; background:var(--line); }
     .session-empty { margin:0; color:var(--muted); font-size:13px; }
-    @media(max-width:600px) { .session-launcher { top:12px; right:12px; } .session-menu { padding:21px; } }
+    @media(max-width:800px) { .menu-toolbar { top:12px; right:12px; display:grid; grid-template-columns:repeat(2,max-content); gap:8px; } .session-menu { padding:21px; } }
+    @media(max-width:440px) { .menu-toolbar { gap:6px; } .menu-toolbar .session-toggle { gap:6px; padding:8px; font-size:12px; } .menu-toolbar .session-toggle kbd { display:none; } .menu-toolbar .session-icon { width:22px; height:22px; } }
+    #profile-title { font-family: "Source Code Pro", monospace; font-weight:600; font-size:16px; }
     .layout { display:grid;
       /* grid-template-columns:minmax(460px,1.1fr) minmax(360px,.9fr); */
       grid-template-columns:1.5fr 0.8fr;
@@ -107,7 +184,7 @@
     .frame-link { display:none; margin:0 0 12px; color:var(--accent); font-weight:650; text-decoration:none; }
     .preview-actions { display:none; gap:8px; flex-wrap:nowrap; overflow-x:auto; margin:0 0 14px; }
     .preview-actions .action { flex:1 1 auto; padding:8px 7px; font-size:12px; white-space:nowrap; }
-    .follow-date { display:none; color:var(--muted); font-size:12px; text-align:right; }
+    .follow-date { display:none; color:var(--muted); font-size:12px; text-align:right; background-color: #167446; padding: 4px 8px; border-radius: 6px; color: #fff; font-weight: 600; }
     .note { margin:15px 2px 0; color:var(--muted); font-size:12px; }
     @media(max-width:920px) { main { margin:26px auto; } .layout { grid-template-columns:1fr; } .group-list { max-height:260px; } .group[data-group="unclassified"] .group-list { max-height:330px; } .viewer-body { min-height:330px; } }
   </style>
@@ -115,9 +192,25 @@
 <body>
 <main data-session-id="{{ selected.id if selected else '' }}">
   <div class="session-backdrop" id="session-backdrop" hidden></div>
+  <div class="menu-toolbar" aria-label="App menus">
+  <div class="session-launcher activity-launcher" id="activity-launcher">
+    <button class="session-toggle" id="activity-toggle" type="button" aria-expanded="false" aria-controls="activity-menu">
+      <span class="session-icon" aria-hidden="true">♡</span><span>Likes &amp; saves</span><kbd>Ctrl+Shift+L</kbd>
+    </button>
+  </div>
+  <div class="session-launcher compare-launcher" id="compare-launcher">
+    <button class="session-toggle" id="compare-toggle" type="button" aria-expanded="false" aria-controls="comparison-menu">
+      <span class="session-icon" aria-hidden="true">⇄</span><span>Compare</span><kbd>Ctrl+C</kbd>
+    </button>
+  </div>
+  <div class="session-launcher request-launcher" id="request-launcher">
+    <button class="session-toggle" id="request-toggle" type="button" aria-expanded="false" aria-controls="request-menu">
+      <span class="session-icon" aria-hidden="true">↗</span><span>Requests</span><kbd>Ctrl+R</kbd>
+    </button>
+  </div>
   <div class="session-launcher" id="session-launcher">
     <button class="session-toggle" id="session-toggle" type="button" aria-expanded="false" aria-controls="session-menu">
-      <span class="session-icon" aria-hidden="true">☰</span><span>Sessions</span><kbd>Ctrl S</kbd>
+      <span class="session-icon" aria-hidden="true">☰</span><span>Sessions</span><kbd>Ctrl+S</kbd>
     </button>
     <section class="session-menu" id="session-menu" role="dialog" aria-modal="true" aria-labelledby="session-title" hidden>
       <header class="session-menu-head">
@@ -156,6 +249,86 @@
       </form>
     </section>
   </div>
+  </div>
+  <section class="session-menu request-menu" id="request-menu" role="dialog" aria-modal="true" aria-labelledby="request-title" hidden>
+    <header class="session-menu-head">
+      <div><strong id="request-title">Sent follow requests · pending</strong><small>{{ pending_requests|length }} requests in this export</small></div>
+      <button class="session-close" id="request-close" type="button" aria-label="Close pending requests">×</button>
+    </header>
+    <div class="request-list">
+      {% for account in pending_requests %}
+      <div class="request-row">
+        <span class="request-avatar" aria-hidden="true">{{ account.username[0]|upper }}</span>
+        <div class="request-name"><strong>@{{ account.username }}</strong>{% if account.full_name %}<span>{{ account.full_name }}</span>{% endif %}</div>
+        <a class="request-open" href="{{ account.profile_url }}" target="_blank" rel="noopener noreferrer">Open profile ↗</a>
+      </div>
+      {% else %}
+      <div class="request-empty">No sent pending requests were included in this export.</div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="session-menu comparison-menu" id="comparison-menu" role="dialog" aria-modal="true" aria-labelledby="comparison-title" hidden>
+    <header class="session-menu-head">
+      <div><strong id="comparison-title">What changed?</strong><small>Compare follower and following lists across two exports</small></div>
+      <button class="session-close" id="comparison-close" type="button" aria-label="Close comparison">×</button>
+    </header>
+    {% if comparison %}
+    <div class="comparison-head">
+      <div><p>Choose which export is earlier and later.</p></div>
+      <form class="comparison-selectors" method="get">
+        {% if selected %}<input type="hidden" name="session_id" value="{{ selected.id }}">{% endif %}
+        <label>Earlier export
+          <select name="compare_older">{% for session in sessions %}<option value="{{ session.id }}" {% if session.id == comparison.older.id %}selected{% endif %}>{{ session.name }}</option>{% endfor %}</select>
+        </label>
+        <label>Later export
+          <select name="compare_newer">{% for session in sessions %}<option value="{{ session.id }}" {% if session.id == comparison.newer.id %}selected{% endif %}>{{ session.name }}</option>{% endfor %}</select>
+        </label>
+        <button type="submit">Compare</button>
+      </form>
+    </div>
+    <div class="change-grid">
+      {% for title, changes in [('Followers', comparison.followers), ('Following', comparison.following)] %}
+      <article class="change-card">
+        <h3>{{ title }}</h3>
+        <div class="change-counts"><span><strong>+{{ changes.added|length }}</strong> gained</span><span><strong>−{{ changes.removed|length }}</strong> lost</span></div>
+        {% if changes.added or changes.removed %}
+        <details class="change-details">
+          <summary>View account changes</summary>
+          <div class="change-list">
+            <div><h4>Gained</h4><ul>{% for account in changes.added %}<li><a href="{{ account.url }}" target="_blank" rel="noopener noreferrer">@{{ account.username }}</a></li>{% else %}<li>None</li>{% endfor %}</ul></div>
+            <div><h4>Lost</h4><ul>{% for account in changes.removed %}<li><a href="{{ account.url }}" target="_blank" rel="noopener noreferrer">@{{ account.username }}</a></li>{% else %}<li>None</li>{% endfor %}</ul></div>
+          </div>
+        </details>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="comparison-empty">Import a second Instagram export to compare follower and following changes over time.</div>
+    {% endif %}
+  </section>
+  <section class="session-menu activity-menu" id="activity-menu" role="dialog" aria-modal="true" aria-labelledby="activity-title" hidden>
+    <header class="session-menu-head">
+      <div><strong id="activity-title">Likes &amp; saves</strong><small>Browse activity included in this Instagram export</small></div>
+      <button class="session-close" id="activity-close" type="button" aria-label="Close likes and saves">×</button>
+    </header>
+    <div class="activity-toolbar">
+      <div class="activity-tabs" role="group" aria-label="Activity type">
+        <button class="activity-tab" type="button" data-activity-kind="liked_posts" aria-pressed="true">Liked posts</button>
+        <button class="activity-tab" type="button" data-activity-kind="saved_posts" aria-pressed="false">Saved posts</button>
+        <button class="activity-tab" type="button" data-activity-kind="collection_posts" aria-pressed="false">Collections</button>
+        <button class="activity-tab" type="button" data-activity-kind="story_likes" aria-pressed="false">Story likes</button>
+      </div>
+      <input class="activity-search" id="activity-search" type="search" placeholder="Search creator, caption, or collection…" aria-label="Search activity">
+    </div>
+    <p class="activity-status" id="activity-status" aria-live="polite">Loading activity…</p>
+    <section class="activity-preview" id="activity-preview" aria-label="Instagram post preview" hidden>
+      <div class="activity-preview-head"><span id="activity-preview-title">Instagram post preview</span><button class="activity-preview-close" id="activity-preview-close" type="button">Close preview</button></div>
+      <div class="activity-embed" id="activity-embed"></div>
+    </section>
+    <div class="activity-list" id="activity-list"></div>
+    <button class="activity-more" id="activity-more" type="button" hidden>Load more</button>
+  </section>
   <header class="heading">
     <div class="eyebrow">Your Instagram export</div>
     <h1>Sort your followed accounts</h1>
@@ -168,6 +341,7 @@
     <div class="stat"><strong>{{ grouped.not_found|length }}</strong><span>not found</span></div>
     <div class="stat"><strong>{{ grouped.later|length }}</strong><span>will decide later</span></div>
     <div class="stat"><strong>{{ following_count }}</strong><span>following in export</span></div>
+    <div class="stat"><strong>{{ pending_requests|length }}</strong><span>sent requests pending</span></div>
   </section>
   <section class="layout">
     <section class="panel" aria-label="Account classifications">
@@ -262,26 +436,316 @@
   instagramEmbedScript.src = 'https://www.instagram.com/embed.js';
   document.body.appendChild(instagramEmbedScript);
 
+  for (const select of document.querySelectorAll('.comparison-selectors select')) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'pretty-select';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'pretty-select-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    const labelText = select.closest('label')?.childNodes[0]?.textContent.trim() || 'Choose export';
+    trigger.setAttribute('aria-label', labelText);
+    const value = document.createElement('span');
+    value.className = 'pretty-select-value';
+    trigger.append(value);
+    const options = document.createElement('div');
+    options.className = 'pretty-options';
+    options.hidden = true;
+    options.id = 'pretty-' + select.name + '-options';
+    options.setAttribute('role', 'listbox');
+    trigger.setAttribute('aria-controls', options.id);
+    const optionButtons = [...select.options].map((option, index) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'pretty-option';
+      item.setAttribute('role', 'option');
+      item.textContent = option.textContent.trim();
+      item.dataset.value = option.value;
+      item.addEventListener('click', () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', {bubbles: true}));
+        updateSelection();
+        closeOptions();
+        trigger.focus();
+      });
+      options.appendChild(item);
+      return item;
+    });
+    const updateSelection = () => {
+      const selected = select.options[select.selectedIndex];
+      value.textContent = selected?.textContent.trim() || 'Choose export';
+      trigger.setAttribute('aria-label', labelText + ': ' + value.textContent);
+      optionButtons.forEach(item => item.setAttribute('aria-selected', String(item.dataset.value === select.value)));
+    };
+    const closeOptions = () => {
+      options.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+    const openOptions = () => {
+      options.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      optionButtons.find(item => item.dataset.value === select.value)?.focus();
+    };
+    trigger.addEventListener('click', () => options.hidden ? openOptions() : closeOptions());
+    trigger.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openOptions();
+      }
+    });
+    options.addEventListener('keydown', event => {
+      const index = optionButtons.indexOf(document.activeElement);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeOptions();
+        trigger.focus();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        optionButtons[(index + direction + optionButtons.length) % optionButtons.length]?.focus();
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        optionButtons[event.key === 'Home' ? 0 : optionButtons.length - 1]?.focus();
+      }
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!wrapper.contains(event.target)) closeOptions();
+    });
+    select.classList.add('native-select-hidden');
+    select.tabIndex = -1;
+    select.setAttribute('aria-hidden', 'true');
+    select.parentNode.insertBefore(wrapper, select);
+    wrapper.append(trigger, options, select);
+    updateSelection();
+  }
+
   const sessionLauncher = document.getElementById('session-launcher');
   const sessionToggle = document.getElementById('session-toggle');
   const sessionMenu = document.getElementById('session-menu');
   const sessionBackdrop = document.getElementById('session-backdrop');
+  const requestToggle = document.getElementById('request-toggle');
+  const requestMenu = document.getElementById('request-menu');
+  const compareToggle = document.getElementById('compare-toggle');
+  const comparisonMenu = document.getElementById('comparison-menu');
+  const activityToggle = document.getElementById('activity-toggle');
+  const activityMenu = document.getElementById('activity-menu');
+  const syncMenuBackdrop = () => {
+    const anyMenuOpen = !sessionMenu.hidden || !requestMenu.hidden || !comparisonMenu.hidden || !activityMenu.hidden;
+    sessionBackdrop.hidden = !anyMenuOpen;
+  };
+  const setRequestMenuOpen = (open) => {
+    requestMenu.hidden = !open;
+    requestToggle.setAttribute('aria-expanded', String(open));
+    syncMenuBackdrop();
+  };
   const setSessionMenuOpen = (open) => {
     sessionMenu.hidden = !open;
-    sessionBackdrop.hidden = !open;
     sessionToggle.setAttribute('aria-expanded', String(open));
+    syncMenuBackdrop();
+  };
+  const setComparisonMenuOpen = (open) => {
+    comparisonMenu.hidden = !open;
+    compareToggle.setAttribute('aria-expanded', String(open));
+    syncMenuBackdrop();
+  };
+  const setActivityMenuOpen = (open) => {
+    activityMenu.hidden = !open;
+    activityToggle.setAttribute('aria-expanded', String(open));
+    syncMenuBackdrop();
+    if (open && !activityLoaded) loadActivity(true);
   };
   sessionToggle.addEventListener('click', () => setSessionMenuOpen(sessionMenu.hidden));
   document.getElementById('session-close').addEventListener('click', () => setSessionMenuOpen(false));
+  requestToggle.addEventListener('click', () => setRequestMenuOpen(requestMenu.hidden));
+  document.getElementById('request-close').addEventListener('click', () => setRequestMenuOpen(false));
+  compareToggle.addEventListener('click', () => setComparisonMenuOpen(comparisonMenu.hidden));
+  document.getElementById('comparison-close').addEventListener('click', () => setComparisonMenuOpen(false));
+  activityToggle.addEventListener('click', () => setActivityMenuOpen(activityMenu.hidden));
+  document.getElementById('activity-close').addEventListener('click', () => setActivityMenuOpen(false));
   document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
       setSessionMenuOpen(sessionMenu.hidden);
+      setRequestMenuOpen(false);
+      setComparisonMenuOpen(false);
+      setActivityMenuOpen(false);
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      setRequestMenuOpen(requestMenu.hidden);
+      setSessionMenuOpen(false);
+      setComparisonMenuOpen(false);
+      setActivityMenuOpen(false);
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      setComparisonMenuOpen(comparisonMenu.hidden);
+      setSessionMenuOpen(false);
+      setRequestMenuOpen(false);
+      setActivityMenuOpen(false);
+    } else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'l') {
+      event.preventDefault();
+      setActivityMenuOpen(activityMenu.hidden);
+      setSessionMenuOpen(false);
+      setRequestMenuOpen(false);
+      setComparisonMenuOpen(false);
     } else if (event.key === 'Escape') {
       setSessionMenuOpen(false);
+      setRequestMenuOpen(false);
+      setComparisonMenuOpen(false);
+      setActivityMenuOpen(false);
     }
   });
-  sessionBackdrop.addEventListener('click', () => setSessionMenuOpen(false));
+  sessionBackdrop.addEventListener('click', () => {
+    setSessionMenuOpen(false);
+    setRequestMenuOpen(false);
+    setComparisonMenuOpen(false);
+    setActivityMenuOpen(false);
+  });
+
+  let activityKind = 'liked_posts';
+  let activityOffset = 0;
+  let activityTotal = 0;
+  let activityLoaded = false;
+  let activityRequestToken = 0;
+  const activityList = document.getElementById('activity-list');
+  const activityStatus = document.getElementById('activity-status');
+  const activityMore = document.getElementById('activity-more');
+  const activitySearch = document.getElementById('activity-search');
+  const activityPreview = document.getElementById('activity-preview');
+  const activityPreviewTitle = document.getElementById('activity-preview-title');
+  const activityEmbed = document.getElementById('activity-embed');
+  const activityTabs = [...document.querySelectorAll('.activity-tab')];
+  const closeActivityPreview = () => {
+    activityPreview.hidden = true;
+    activityEmbed.replaceChildren();
+  };
+  const showActivityPreview = item => {
+    const parsedUrl = new URL(item.url);
+    const reel = /^\/reel\/[^/]+\/?$/i.test(parsedUrl.pathname);
+    const supportedPost = /^\/(p|reel|tv)\/[^/]+\/?$/i.test(parsedUrl.pathname);
+    if (!supportedPost) return;
+    activityPreviewTitle.textContent = (reel ? 'Reel' : 'Post') + (item.username ? ' by @' + item.username : ' preview');
+    const quote = document.createElement('blockquote');
+    quote.className = 'instagram-media';
+    quote.dataset.instgrmPermalink = parsedUrl.href;
+    quote.dataset.instgrmVersion = '14';
+    quote.style.cssText = 'background:#fff;border:0;border-radius:8px;box-shadow:0 0 1px rgba(0,0,0,.35),0 1px 8px rgba(0,0,0,.08);margin:0 auto;max-width:540px;min-width:280px;padding:0;width:calc(100% - 2px)';
+    const fallback = document.createElement('a');
+    fallback.href = parsedUrl.href;
+    fallback.target = '_blank';
+    fallback.rel = 'noopener noreferrer';
+    fallback.textContent = reel
+      ? 'This is a reel. If it doesn’t preview here, view it on Instagram ↗'
+      : 'If this post doesn’t preview here, view it on Instagram ↗';
+    fallback.style.cssText = 'display:block;padding:22px;text-align:center;text-decoration:none;color:#6041d2;font:600 14px Arial,sans-serif';
+    quote.appendChild(fallback);
+    activityEmbed.replaceChildren(quote);
+    activityPreview.hidden = false;
+    activityPreview.scrollIntoView({block:'nearest', behavior:'smooth'});
+    const processEmbed = () => {
+      if (window.instgrm?.Embeds) window.instgrm.Embeds.process();
+    };
+    if (window.instgrm?.Embeds) processEmbed();
+    else instagramEmbedScript.addEventListener('load', processEmbed, {once:true});
+  };
+  document.getElementById('activity-preview-close').addEventListener('click', closeActivityPreview);
+  const renderActivityItem = item => {
+    const card = document.createElement('article');
+    card.className = 'activity-card';
+    const main = document.createElement('div');
+    main.className = 'activity-card-main';
+    const creator = document.createElement('strong');
+    creator.textContent = item.username ? '@' + item.username : (item.display_name || 'Instagram post');
+    main.appendChild(creator);
+    const details = [];
+    if (item.display_name && item.username) details.push(item.display_name);
+    if (item.collection_name) details.push('Collection: ' + item.collection_name);
+    if (Number(item.saved_at) > 0) details.push(new Intl.DateTimeFormat(undefined, {day:'numeric',month:'short',year:'numeric'}).format(new Date(Number(item.saved_at) * 1000)));
+    if (details.length) {
+      const meta = document.createElement('span');
+      meta.textContent = details.join(' · ');
+      main.appendChild(meta);
+    }
+    const mediaPath = new URL(item.url).pathname;
+    const mediaType = /^\/reel\//i.test(mediaPath) ? 'Reel' : /^\/tv\//i.test(mediaPath) ? 'Video' : /^\/stories\//i.test(mediaPath) ? 'Story' : 'Post';
+    const typeBadge = document.createElement('span');
+    typeBadge.className = 'activity-type';
+    typeBadge.textContent = mediaType;
+    main.appendChild(typeBadge);
+    if (item.caption) {
+      const caption = document.createElement('p');
+      caption.textContent = item.caption;
+      main.appendChild(caption);
+    }
+    const link = document.createElement('a');
+    link.className = 'activity-open';
+    link.href = item.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Open on Instagram ↗';
+    const actions = document.createElement('div');
+    actions.className = 'activity-actions';
+    const pathname = new URL(item.url).pathname;
+    if (/^\/(p|reel|tv)\/[^/]+\/?$/i.test(pathname)) {
+      const previewButton = document.createElement('button');
+      previewButton.type = 'button';
+      previewButton.className = 'activity-preview-button';
+      previewButton.textContent = 'Preview';
+      previewButton.addEventListener('click', () => showActivityPreview(item));
+      actions.appendChild(previewButton);
+    }
+    actions.appendChild(link);
+    card.append(main, actions);
+    activityList.appendChild(card);
+  };
+  async function loadActivity(reset) {
+    const token = ++activityRequestToken;
+    if (reset) {
+      closeActivityPreview();
+      activityOffset = 0;
+      activityTotal = 0;
+      activityList.replaceChildren();
+      activityMore.hidden = true;
+      activityStatus.textContent = 'Loading activity…';
+    } else {
+      activityMore.disabled = true;
+      activityMore.textContent = 'Loading…';
+    }
+    try {
+      const params = new URLSearchParams({kind:activityKind, q:activitySearch.value.trim(), offset:String(activityOffset), limit:'40'});
+      const response = await fetch('/sessions/' + sessionId + '/activity?' + params);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load this activity.');
+      if (token !== activityRequestToken) return;
+      activityLoaded = true;
+      activityTotal = result.total;
+      for (const item of result.items) renderActivityItem(item);
+      activityOffset += result.items.length;
+      activityStatus.textContent = activityTotal
+        ? activityOffset + ' of ' + activityTotal + ' items'
+        : 'No activity of this type was included in this export.';
+      activityMore.hidden = activityOffset >= activityTotal;
+      activityMore.disabled = false;
+      activityMore.textContent = 'Load more';
+    } catch (error) {
+      if (token !== activityRequestToken) return;
+      activityStatus.textContent = error.message;
+      activityMore.disabled = false;
+      activityMore.textContent = 'Load more';
+    }
+  }
+  for (const tab of activityTabs) tab.addEventListener('click', () => {
+    activityKind = tab.dataset.activityKind;
+    for (const button of activityTabs) button.setAttribute('aria-pressed', String(button === tab));
+    loadActivity(true);
+  });
+  activityMore.addEventListener('click', () => loadActivity(false));
+  let activitySearchTimer;
+  activitySearch.addEventListener('input', () => {
+    clearTimeout(activitySearchTimer);
+    activitySearchTimer = setTimeout(() => loadActivity(true), 220);
+  });
 
   const renameForm = document.getElementById('rename-session');
   if (renameForm) renameForm.addEventListener('submit', async (event) => {
