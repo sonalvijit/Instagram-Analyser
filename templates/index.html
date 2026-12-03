@@ -18,14 +18,16 @@
     .stat { min-width:145px; padding:12px 17px; border:1px solid var(--line); border-radius:14px; background:#fff; }
     .stat strong { display:block; font-size:22px; letter-spacing:-.03em; }
     .stat span { color:var(--muted); font-size:13px; }
+    .session-backdrop { position:fixed; inset:0; z-index:119; background:#17132655; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+    .session-backdrop[hidden] { display:none; }
     .session-launcher { position:fixed; top:18px; right:22px; z-index:120; }
     .session-toggle { display:flex; align-items:center; gap:10px; padding:10px 13px; border:1px solid #ffffffa8; border-radius:14px; background:linear-gradient(135deg,#8063f2,#6848dd); color:#fff; box-shadow:0 10px 28px #5639bd40; font:inherit; font-weight:750; cursor:pointer; transition:transform .16s,box-shadow .16s; }
     .session-toggle:hover { transform:translateY(-1px); box-shadow:0 13px 30px #5639bd50; }
     .session-icon { display:grid; width:25px; height:25px; place-items:center; border-radius:8px; background:#ffffff28; font-size:16px; }
     .session-toggle kbd { padding:3px 6px; border:1px solid #ffffff4d; border-radius:6px; background:#ffffff1c; color:#fff; font:600 10px ui-sans-serif,system-ui,sans-serif; }
-    .session-menu { position:absolute; top:calc(100% + 11px); right:0; width:min(410px,calc(100vw - 28px)); max-height:calc(100vh - 80px); overflow:auto; padding:19px; border:1px solid #ffffffd9; border-radius:20px; background:linear-gradient(145deg,#fff 0%,#faf8ff 100%); box-shadow:0 24px 70px #32225432,0 3px 12px #32225412; animation:menu-in .16s ease-out; }
+    .session-menu { position:fixed; top:50%; left:50%; width:min(600px,calc(100vw - 32px)); max-height:min(780px,calc(100vh - 40px)); overflow:auto; padding:28px; border:1px solid #ffffffd9; border-radius:24px; background:linear-gradient(145deg,#fff 0%,#faf8ff 100%); box-shadow:0 28px 90px #24183d55,0 4px 18px #32225418; transform:translate(-50%,-50%); animation:modal-in .18s ease-out; }
     .session-menu[hidden] { display:none; }
-    @keyframes menu-in { from { opacity:0; transform:translateY(-6px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+    @keyframes modal-in { from { opacity:0; transform:translate(-50%,-48%) scale(.985); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
     .session-menu-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
     .session-menu-head strong { display:block; font-size:17px; letter-spacing:-.02em; }
     .session-menu-head small { color:var(--muted); font-size:12px; }
@@ -33,13 +35,19 @@
     .session-form { display:flex; flex-direction:column; align-items:stretch; gap:9px; margin-top:12px; }
     .session-field { display:flex; flex-direction:column; gap:6px; color:#555970; font-size:12px; font-weight:700; }
     .session-field select,.session-field input { width:100%; min-height:42px; padding:9px 11px; border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--ink); font:inherit; }
-    .session-field input[type="file"] { padding:8px; font-size:12px; }
+    .file-picker { position:relative; display:flex; align-items:center; gap:12px; min-height:54px; padding:7px 10px; border:1px solid #ded8f4; border-radius:12px; background:linear-gradient(180deg,#fff,#fcfbff); transition:border-color .15s,box-shadow .15s; }
+    .file-picker:hover,.file-picker:focus-within { border-color:#a993f2; box-shadow:0 0 0 3px #7656e814; }
+    .file-picker input[type="file"] { position:absolute; inset:0; width:100%; height:100%; padding:0; opacity:0; cursor:pointer; }
+    .file-picker-button { display:inline-flex; flex:none; align-items:center; gap:7px; padding:9px 14px; border-radius:9px; background:linear-gradient(135deg,#8063f2,#6848dd); color:#fff; box-shadow:0 4px 10px #5639bd26; font-size:12px; font-weight:750; transition:transform .15s,box-shadow .15s; }
+    .file-picker:hover .file-picker-button,.file-picker:focus-within .file-picker-button { transform:translateY(-1px); box-shadow:0 6px 13px #5639bd35; }
+    .file-picker-name { overflow:hidden; color:var(--muted); font-size:12px; font-weight:550; text-overflow:ellipsis; white-space:nowrap; }
+    .file-picker-name.has-file { color:var(--ink); }
     .session-btn { min-height:40px; padding:9px 12px; border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--ink); font:inherit; font-weight:750; cursor:pointer; transition:background .15s,transform .15s; }
     .session-btn:hover { background:#f6f3ff; transform:translateY(-1px); }
     .session-btn.primary { border:0; background:linear-gradient(135deg,#8063f2,#6848dd); color:#fff; box-shadow:0 7px 15px #7656e82e; }
     .session-divider { height:1px; margin:17px 0; background:var(--line); }
     .session-empty { margin:0; color:var(--muted); font-size:13px; }
-    @media(max-width:600px) { .session-launcher { top:12px; right:12px; } .session-menu { padding:16px; } }
+    @media(max-width:600px) { .session-launcher { top:12px; right:12px; } .session-menu { padding:21px; } }
     .layout { display:grid;
       /* grid-template-columns:minmax(460px,1.1fr) minmax(360px,.9fr); */
       grid-template-columns:1.5fr 0.8fr;
@@ -100,13 +108,14 @@
 </head>
 <body>
 <main data-session-id="{{ selected.id if selected else '' }}">
+  <div class="session-backdrop" id="session-backdrop" hidden></div>
   <div class="session-launcher" id="session-launcher">
     <button class="session-toggle" id="session-toggle" type="button" aria-expanded="false" aria-controls="session-menu">
       <span class="session-icon" aria-hidden="true">☰</span><span>Sessions</span><kbd>Ctrl S</kbd>
     </button>
-    <section class="session-menu" id="session-menu" aria-label="Report sessions" hidden>
+    <section class="session-menu" id="session-menu" role="dialog" aria-modal="true" aria-labelledby="session-title" hidden>
       <header class="session-menu-head">
-        <div><strong>Report sessions</strong><small>Switch, rename, or import an Instagram report</small></div>
+        <div><strong id="session-title">Report sessions</strong><small>Switch, rename, or import an Instagram report</small></div>
         <button class="session-close" id="session-close" type="button" aria-label="Close sessions menu">×</button>
       </header>
       {% if sessions %}
@@ -131,7 +140,11 @@
       <div class="session-divider"></div>
       <form class="session-form" id="import-session" enctype="multipart/form-data">
         <label class="session-field">Import another Instagram ZIP
-          <input name="archive" type="file" accept=".zip,application/zip" required>
+          <span class="file-picker">
+            <input id="archive-file" name="archive" type="file" accept=".zip,application/zip" required aria-label="Choose an Instagram ZIP file">
+            <span class="file-picker-button" aria-hidden="true"><span>↑</span> Choose ZIP</span>
+            <span class="file-picker-name" id="archive-file-name" aria-hidden="true">No file selected</span>
+          </span>
         </label>
         <button class="session-btn primary" type="submit">Import ZIP</button>
       </form>
@@ -246,8 +259,10 @@
   const sessionLauncher = document.getElementById('session-launcher');
   const sessionToggle = document.getElementById('session-toggle');
   const sessionMenu = document.getElementById('session-menu');
+  const sessionBackdrop = document.getElementById('session-backdrop');
   const setSessionMenuOpen = (open) => {
     sessionMenu.hidden = !open;
+    sessionBackdrop.hidden = !open;
     sessionToggle.setAttribute('aria-expanded', String(open));
   };
   sessionToggle.addEventListener('click', () => setSessionMenuOpen(sessionMenu.hidden));
@@ -260,9 +275,7 @@
       setSessionMenuOpen(false);
     }
   });
-  document.addEventListener('pointerdown', (event) => {
-    if (!sessionLauncher.contains(event.target)) setSessionMenuOpen(false);
-  });
+  sessionBackdrop.addEventListener('click', () => setSessionMenuOpen(false));
 
   const renameForm = document.getElementById('rename-session');
   if (renameForm) renameForm.addEventListener('submit', async (event) => {
@@ -284,6 +297,13 @@
   });
 
   const importForm = document.getElementById('import-session');
+  const archiveFile = document.getElementById('archive-file');
+  const archiveFileName = document.getElementById('archive-file-name');
+  archiveFile.addEventListener('change', () => {
+    const fileName = archiveFile.files[0]?.name || 'No file selected';
+    archiveFileName.textContent = fileName;
+    archiveFileName.classList.toggle('has-file', Boolean(archiveFile.files.length));
+  });
   importForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = importForm.querySelector('button');
