@@ -266,6 +266,11 @@ def initialize_database() -> None:
                 position INTEGER NOT NULL,
                 PRIMARY KEY (session_id, username)
             );
+            CREATE TABLE IF NOT EXISTS account_notes (
+                username_key TEXT PRIMARY KEY,
+                username TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT ''
+            );
             CREATE TABLE IF NOT EXISTS pending_requests (
                 session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                 username TEXT NOT NULL,
@@ -298,6 +303,16 @@ def initialize_database() -> None:
         account_columns = {row["name"] for row in db.execute("PRAGMA table_info(accounts)")}
         if "note" not in account_columns:
             db.execute("ALTER TABLE accounts ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+        if db.execute("SELECT COUNT(*) FROM account_notes").fetchone()[0] == 0:
+            legacy_notes = db.execute(
+                "SELECT username, note FROM accounts WHERE trim(note) <> '' ORDER BY session_id, position"
+            ).fetchall()
+            for row in legacy_notes:
+                db.execute(
+                    "INSERT INTO account_notes (username_key, username, note) VALUES (?, ?, ?) "
+                    "ON CONFLICT(username_key) DO UPDATE SET username = excluded.username, note = excluded.note",
+                    (row["username"].casefold(), row["username"], row["note"].strip()),
+                )
         needs_follow_date_migration = "followed_at" not in account_columns
         if needs_follow_date_migration:
             db.execute("ALTER TABLE accounts ADD COLUMN followed_at INTEGER")
@@ -406,7 +421,16 @@ def index():
                 "SELECT * FROM accounts WHERE session_id = ? ORDER BY position",
                 (selected["id"],),
             ).fetchall()
-            pending_requests = [{**dict(row), "full_name": repair_export_text(row["full_name"])} for row in db.execute(
+            shared_notes = {
+                row["username_key"]: row["note"]
+                for row in db.execute("SELECT username_key, note FROM account_notes")
+            }
+            pending_requests = [{
+                **dict(row),
+                "full_name": repair_export_text(row["full_name"]),
+                "requested_at_label": datetime.fromtimestamp(row["requested_at"], timezone.utc).strftime("%d %b %Y")
+                if row["requested_at"] else "",
+            } for row in db.execute(
                 "SELECT * FROM pending_requests WHERE session_id = ? ORDER BY position",
                 (selected["id"],),
             ).fetchall()]
@@ -417,7 +441,7 @@ def index():
                 "url": row["profile_url"],
                 "follows_you": bool(row["follows_you"]),
                 "followed_at": row["followed_at"],
-                "note": row["note"],
+                "note": shared_notes.get(row["username"].casefold(), row["note"]),
             })
 
     ordered_sessions = sorted(sessions, key=lambda row: row["id"])
@@ -487,12 +511,28 @@ def save_account_note(session_id: int, username: str):
     if not isinstance(note, str) or len(note) > 1200:
         return jsonify(error="Notes must be 1,200 characters or fewer."), 400
     with connect_db() as db:
-        cursor = db.execute(
-            "UPDATE accounts SET note = ? WHERE session_id = ? AND username = ?",
-            (note.strip(), session_id, username),
-        )
-        if cursor.rowcount == 0:
+        session_accounts = db.execute(
+            "SELECT username FROM accounts WHERE session_id = ?", (session_id,)
+        ).fetchall()
+        account = next((row for row in session_accounts if row["username"].casefold() == username.casefold()), None)
+        if account is None:
             return jsonify(error="Account not found in this session."), 404
+        canonical_username = account["username"]
+        username_key = canonical_username.casefold()
+        saved_note = note.strip()
+        db.execute(
+            "INSERT INTO account_notes (username_key, username, note) VALUES (?, ?, ?) "
+            "ON CONFLICT(username_key) DO UPDATE SET username = excluded.username, note = excluded.note",
+            (username_key, canonical_username, saved_note),
+        )
+        matching_usernames = [
+            row["username"] for row in db.execute("SELECT DISTINCT username FROM accounts")
+            if row["username"].casefold() == username_key
+        ]
+        db.executemany(
+            "UPDATE accounts SET note = ? WHERE username = ?",
+            [(saved_note, matching_username) for matching_username in matching_usernames],
+        )
     return jsonify(ok=True)
 
 

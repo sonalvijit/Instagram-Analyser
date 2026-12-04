@@ -272,7 +272,7 @@
       {% for account in pending_requests %}
       <div class="request-row">
         <span class="request-avatar" aria-hidden="true">{{ account.username[0]|upper }}</span>
-        <div class="request-name"><strong>@{{ account.username }}</strong>{% if account.full_name %}<span>{{ account.full_name }}</span>{% endif %}</div>
+        <div class="request-name"><strong>@{{ account.username }}</strong>{% if account.full_name %}<span>{{ account.full_name }}</span>{% endif %}{% if account.requested_at_label %}<span class="request-date">Requested on {{ account.requested_at_label }}</span>{% endif %}</div>
         <a class="request-open" href="{{ account.profile_url }}" target="_blank" rel="noopener noreferrer">Open profile ↗</a>
       </div>
       {% else %}
@@ -375,7 +375,7 @@
           {% for account in grouped[key] %}
           <div class="person" data-username="{{ account.username }}" data-url="{{ account.url }}" data-follows-you="{{ 'true' if account.follows_you else 'false' }}" data-followed-at="{{ account.followed_at or '' }}" data-note="{{ account.note }}">
             <div class="person-main">
-              <button class="username" type="button">@{{ account.username }}</button>
+              <button class="username" type="button" title="{{ account.note }}">@{{ account.username }}</button>
             </div>
             <div class="actions">
               {% if key == 'unclassified' %}
@@ -415,15 +415,15 @@
           <button class="action not-found" type="button" data-category="not_found">Not found</button>
           <button class="action later" type="button" data-category="later">Will decide later</button>
         </div>
+        <div class="instagram-embed" id="instagram-embed"></div>
         <section class="account-note" id="account-note" aria-label="Private account note" hidden>
           <label for="account-note-input">Why did you follow this account?</label>
           <textarea id="account-note-input" maxlength="1200" rows="3" placeholder="Add a note to remember…"></textarea>
           <div class="account-note-footer">
-            <span class="account-note-status" id="account-note-status">Saved with this session on this computer.</span>
+            <span class="account-note-status" id="account-note-status">Saved for this username across sessions on this computer.</span>
             <button class="account-note-save" id="account-note-save" type="button">Save note</button>
           </div>
         </section>
-        <div class="instagram-embed" id="instagram-embed"></div>
         <p class="note" id="frame-note" style="display:none">If Instagram does not render this profile, use the profile link above. Instagram’s embed support can vary by URL and account settings.</p>
       </div>
     </section>
@@ -465,8 +465,12 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not save this note.');
-      person.dataset.note = note;
-      if (selectedPerson === person) accountNoteStatus.textContent = 'Saved with this session.';
+      for (const matchingPerson of people) {
+        if (matchingPerson.dataset.username.toLocaleLowerCase() !== person.dataset.username.toLocaleLowerCase()) continue;
+        matchingPerson.dataset.note = note;
+        matchingPerson.querySelector('.username').title = note;
+      }
+      if (selectedPerson === person) accountNoteStatus.textContent = 'Saved for this username across sessions.';
     } catch (error) {
       if (selectedPerson === person) accountNoteStatus.textContent = error.message;
     } finally {
@@ -882,7 +886,7 @@
       person.setAttribute('aria-current', 'true');
       selectedUsername = username;
       accountNoteInput.value = person.dataset.note || '';
-      accountNoteStatus.textContent = 'Saved with this session on this computer.';
+      accountNoteStatus.textContent = 'Saved for this username across sessions on this computer.';
       accountNote.hidden = false;
       title.textContent = '@' + username;
       if (Number.isFinite(timestamp) && timestamp > 0) {
