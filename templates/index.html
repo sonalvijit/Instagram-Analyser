@@ -30,8 +30,10 @@
     .comparison-head p { margin:3px 0 0; color:var(--muted); font-size:13px; }
     .comparison-selectors { display:flex; align-items:end; gap:8px; flex-wrap:wrap; }
     .comparison-selectors label { display:grid; gap:4px; color:var(--muted); font-size:11px; font-weight:700; }
-    .comparison-selectors .native-select-hidden { position:absolute; width:1px; height:1px; padding:0; opacity:0; pointer-events:none; }
+    .pretty-select .native-select-hidden { position:absolute; width:1px; height:1px; padding:0; opacity:0; pointer-events:none; }
     .pretty-select { position:relative; width:min(220px,32vw); }
+    .session-menu .pretty-select { width:100%; }
+    .session-menu .pretty-options { width:100%; max-width:100%; }
     .pretty-select-trigger { display:flex; width:100%; min-height:40px; align-items:center; justify-content:space-between; gap:12px; padding:7px 11px; border:1px solid #ded8f4; border-radius:11px; background:linear-gradient(180deg,#fff,#fbfaff); color:var(--ink); box-shadow:0 2px 5px #32225408; font:600 12px/1.35 Inter,ui-sans-serif,system-ui,sans-serif; text-align:left; cursor:pointer; transition:border-color .15s,box-shadow .15s,background .15s; }
     .pretty-select-trigger:hover,.pretty-select-trigger[aria-expanded="true"] { border-color:#a993f2; box-shadow:0 0 0 3px #7656e814; background:#fff; }
     .pretty-select-trigger:focus-visible,.pretty-option:focus-visible { outline:3px solid #7656e855; outline-offset:2px; }
@@ -148,9 +150,11 @@
     .relationship-filter[aria-pressed="true"] { border-color:#c9c0f4; background:#f4f0ff; color:var(--accent); }
     .group-list { max-height:220px; overflow:auto; padding:0 8px 9px; }
     .group[data-group="unclassified"] .group-list { max-height:390px; }
-    .person { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; border-radius:10px; }
+    .person { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; border-radius:10px; transition:background .15s,box-shadow .15s; }
     .person[hidden] { display:none; }
     .person:hover { background:#f7f5ff; }
+    .person.selected { background:#f1edff; box-shadow:inset 0 0 0 1px #d8cff8; }
+    .person.selected .username { color:#6244d2; }
     .person-main { display:flex; align-items:center; gap:8px; min-width:0; }
     .username { min-width:0; padding:0; border:0; background:none; color:var(--ink);
       /* font:inherit; */
@@ -186,6 +190,15 @@
     .preview-actions .action { flex:1 1 auto; padding:8px 7px; font-size:12px; white-space:nowrap; }
     .follow-date { display:none; color:var(--muted); font-size:12px; text-align:right; background-color: #167446; padding: 4px 8px; border-radius: 6px; color: #fff; font-weight: 600; }
     .note { margin:15px 2px 0; color:var(--muted); font-size:12px; }
+    .account-note { margin:0 0 14px; padding:13px; border:1px solid #e5e0f4; border-radius:13px; background:linear-gradient(145deg,#fff,#fbfaff); }
+    .account-note[hidden] { display:none; }
+    .account-note label { display:block; margin-bottom:6px; color:var(--ink); font-size:13px; font-weight:750; }
+    .account-note textarea { display:block; width:100%; min-height:76px; resize:vertical; padding:10px 12px; border:1px solid var(--line); border-radius:10px; color:var(--ink); font:13px/1.5 Inter,ui-sans-serif,system-ui,sans-serif; }
+    .account-note textarea:focus { border-color:var(--accent); outline:0; box-shadow:0 0 0 3px #7656e81b; }
+    .account-note-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; }
+    .account-note-status { color:var(--muted); font-size:11px; }
+    .account-note-save { min-height:34px; padding:7px 11px; border:0; border-radius:9px; background:#7656e8; color:#fff; font:700 12px Inter,ui-sans-serif,system-ui,sans-serif; cursor:pointer; }
+    .account-note-save:disabled { opacity:.6; cursor:wait; }
     @media(max-width:920px) { main { margin:26px auto; } .layout { grid-template-columns:1fr; } .group-list { max-height:260px; } .group[data-group="unclassified"] .group-list { max-height:330px; } .viewer-body { min-height:330px; } }
   </style>
 </head>
@@ -360,7 +373,7 @@
         <div class="group-title"><span>{{ label }}</span><span class="count">{{ grouped[key]|length }}</span></div>
         <div class="group-list">
           {% for account in grouped[key] %}
-          <div class="person" data-username="{{ account.username }}" data-url="{{ account.url }}" data-follows-you="{{ 'true' if account.follows_you else 'false' }}" data-followed-at="{{ account.followed_at or '' }}">
+          <div class="person" data-username="{{ account.username }}" data-url="{{ account.url }}" data-follows-you="{{ 'true' if account.follows_you else 'false' }}" data-followed-at="{{ account.followed_at or '' }}" data-note="{{ account.note }}">
             <div class="person-main">
               <button class="username" type="button">@{{ account.username }}</button>
             </div>
@@ -402,6 +415,14 @@
           <button class="action not-found" type="button" data-category="not_found">Not found</button>
           <button class="action later" type="button" data-category="later">Will decide later</button>
         </div>
+        <section class="account-note" id="account-note" aria-label="Private account note" hidden>
+          <label for="account-note-input">Why did you follow this account?</label>
+          <textarea id="account-note-input" maxlength="1200" rows="3" placeholder="Add a note to remember…"></textarea>
+          <div class="account-note-footer">
+            <span class="account-note-status" id="account-note-status">Saved with this session on this computer.</span>
+            <button class="account-note-save" id="account-note-save" type="button">Save note</button>
+          </div>
+        </section>
         <div class="instagram-embed" id="instagram-embed"></div>
         <p class="note" id="frame-note" style="display:none">If Instagram does not render this profile, use the profile link above. Instagram’s embed support can vary by URL and account settings.</p>
       </div>
@@ -421,13 +442,47 @@
   const previewActions = document.getElementById('preview-actions');
   const followbackTag = document.getElementById('followback-tag');
   const followDate = document.getElementById('follow-date');
+  const accountNote = document.getElementById('account-note');
+  const accountNoteInput = document.getElementById('account-note-input');
+  const accountNoteStatus = document.getElementById('account-note-status');
+  const accountNoteSave = document.getElementById('account-note-save');
   const sessionId = Number(document.querySelector('main').dataset.sessionId);
   let selectedUsername = null;
+  let selectedPerson = null;
   let relationshipFilter = 'all';
 
   document.getElementById('everyone-count').textContent = people.length;
   document.getElementById('friends-count').textContent = people.filter(person => person.dataset.followsYou === 'true').length;
   document.getElementById('admired-count').textContent = people.filter(person => person.dataset.followsYou !== 'true').length;
+
+  const saveAccountNote = async (person, note) => {
+    note = note.trim();
+    accountNoteSave.disabled = true;
+    if (selectedPerson === person) accountNoteStatus.textContent = 'Saving…';
+    try {
+      const response = await fetch('/sessions/' + sessionId + '/accounts/' + encodeURIComponent(person.dataset.username) + '/note', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({note})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save this note.');
+      person.dataset.note = note;
+      if (selectedPerson === person) accountNoteStatus.textContent = 'Saved with this session.';
+    } catch (error) {
+      if (selectedPerson === person) accountNoteStatus.textContent = error.message;
+    } finally {
+      accountNoteSave.disabled = false;
+    }
+  };
+  accountNoteInput.addEventListener('input', () => { accountNoteStatus.textContent = 'Unsaved changes'; });
+  accountNoteInput.addEventListener('blur', event => {
+    if (event.relatedTarget === accountNoteSave) return;
+    if (selectedPerson && accountNoteInput.value !== selectedPerson.dataset.note) {
+      saveAccountNote(selectedPerson, accountNoteInput.value);
+    }
+  });
+  accountNoteSave.addEventListener('click', () => {
+    if (selectedPerson) saveAccountNote(selectedPerson, accountNoteInput.value);
+  });
 
   // Load Instagram's official embed processor once. It transforms Instagram
   // blockquotes into the appropriate embedded experience when supported.
@@ -436,7 +491,7 @@
   instagramEmbedScript.src = 'https://www.instagram.com/embed.js';
   document.body.appendChild(instagramEmbedScript);
 
-  for (const select of document.querySelectorAll('.comparison-selectors select')) {
+  for (const select of document.querySelectorAll('.comparison-selectors select, .session-menu select[name="session_id"]')) {
     const wrapper = document.createElement('div');
     wrapper.className = 'pretty-select';
     const trigger = document.createElement('button');
@@ -818,7 +873,17 @@
       const username = person.dataset.username;
       const profileUrl = person.dataset.url;
       const timestamp = Number(person.dataset.followedAt);
+      if (selectedPerson) {
+        selectedPerson.classList.remove('selected');
+        selectedPerson.removeAttribute('aria-current');
+      }
+      selectedPerson = person;
+      person.classList.add('selected');
+      person.setAttribute('aria-current', 'true');
       selectedUsername = username;
+      accountNoteInput.value = person.dataset.note || '';
+      accountNoteStatus.textContent = 'Saved with this session on this computer.';
+      accountNote.hidden = false;
       title.textContent = '@' + username;
       if (Number.isFinite(timestamp) && timestamp > 0) {
         const dateParts = new Intl.DateTimeFormat('en-GB', {

@@ -261,6 +261,7 @@ def initialize_database() -> None:
                 profile_url TEXT NOT NULL,
                 follows_you INTEGER NOT NULL,
                 followed_at INTEGER,
+                note TEXT NOT NULL DEFAULT '',
                 category TEXT NOT NULL DEFAULT 'unclassified',
                 position INTEGER NOT NULL,
                 PRIMARY KEY (session_id, username)
@@ -295,6 +296,8 @@ def initialize_database() -> None:
             """
         )
         account_columns = {row["name"] for row in db.execute("PRAGMA table_info(accounts)")}
+        if "note" not in account_columns:
+            db.execute("ALTER TABLE accounts ADD COLUMN note TEXT NOT NULL DEFAULT ''")
         needs_follow_date_migration = "followed_at" not in account_columns
         if needs_follow_date_migration:
             db.execute("ALTER TABLE accounts ADD COLUMN followed_at INTEGER")
@@ -414,6 +417,7 @@ def index():
                 "url": row["profile_url"],
                 "follows_you": bool(row["follows_you"]),
                 "followed_at": row["followed_at"],
+                "note": row["note"],
             })
 
     ordered_sessions = sorted(sessions, key=lambda row: row["id"])
@@ -470,6 +474,22 @@ def classify_account():
         cursor = db.execute(
             "UPDATE accounts SET category = ? WHERE session_id = ? AND username = ?",
             (category, session_id, username),
+        )
+        if cursor.rowcount == 0:
+            return jsonify(error="Account not found in this session."), 404
+    return jsonify(ok=True)
+
+
+@app.post("/sessions/<int:session_id>/accounts/<path:username>/note")
+def save_account_note(session_id: int, username: str):
+    body = request.get_json(silent=True) or {}
+    note = body.get("note", "")
+    if not isinstance(note, str) or len(note) > 1200:
+        return jsonify(error="Notes must be 1,200 characters or fewer."), 400
+    with connect_db() as db:
+        cursor = db.execute(
+            "UPDATE accounts SET note = ? WHERE session_id = ? AND username = ?",
+            (note.strip(), session_id, username),
         )
         if cursor.rowcount == 0:
             return jsonify(error="Account not found in this session."), 404

@@ -8,6 +8,8 @@ When at least two exports are saved, **What changed?** compares their follower a
 
 Use **Move to unclassified** to undo a classification. You can also classify the selected account from the profile preview area. Click a username to try loading its profile frame; profiles are loaded only when selected. The preview indicates whether the account appears in the imported followers list.
 
+The profile preview has a note field for remembering why you followed an account. Notes are saved per account and per session on this computer.
+
 The selected account’s profile preview also shows whether it appears in your exported followers list.
 
 Use **Likes & saves** or **Ctrl+Shift+L** to browse liked posts, saved posts, saved-collection items, and story likes from each export. Search by creator, caption, or collection, and load more items as needed. Choose **Preview** to load a public post or reel embed inside the popup; Instagram stories remain link-only. Instagram controls whether a post can be embedded.
