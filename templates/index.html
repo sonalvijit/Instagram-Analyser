@@ -162,6 +162,9 @@
       text-align:left; cursor:pointer; overflow-wrap:anywhere; }
     .person .followback-tag { flex:none; margin:0; padding:3px 7px; font-size:10px; }
     .username:hover { color:var(--accent); }
+    .username:focus-visible { border-radius:4px; outline:2px solid #b6a6f5; outline-offset:3px; }
+    .account-note-tooltip { position:fixed; z-index:500; box-sizing:border-box; width:max-content; max-width:min(340px,calc(100vw - 28px)); max-height:min(320px,calc(100vh - 24px)); overflow:auto; padding:12px 14px; border:1px solid #ded5ff; border-radius:13px; background:linear-gradient(145deg,#fff 0%,#faf8ff 100%); color:#342b55; box-shadow:0 14px 34px #30205b29,0 3px 8px #30205b12; font:13px/1.55 Inter,ui-sans-serif,system-ui,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .account-note-tooltip[hidden] { display:none; }
     .actions { display:flex; flex:none; gap:5px; }
     .group[data-group="unclassified"] .actions { flex-direction:row; align-items:center; flex-wrap:nowrap; justify-content:flex-end; }
     .group[data-group="unclassified"] .action { white-space:nowrap; }
@@ -375,7 +378,7 @@
           {% for account in grouped[key] %}
           <div class="person" data-username="{{ account.username }}" data-url="{{ account.url }}" data-follows-you="{{ 'true' if account.follows_you else 'false' }}" data-followed-at="{{ account.followed_at or '' }}" data-note="{{ account.note }}">
             <div class="person-main">
-              <button class="username" type="button" title="{{ account.note }}">@{{ account.username }}</button>
+              <button class="username" type="button" data-note="{{ account.note }}"{% if account.note %} aria-label="@{{ account.username }}. Note: {{ account.note }}"{% endif %}>@{{ account.username }}</button>
             </div>
             <div class="actions">
               {% if key == 'unclassified' %}
@@ -429,6 +432,7 @@
     </section>
   </section>
 </main>
+<div class="account-note-tooltip" id="account-note-tooltip" role="tooltip" hidden></div>
 <script>
   const search = document.getElementById('search');
   const people = [...document.querySelectorAll('.person')];
@@ -446,10 +450,40 @@
   const accountNoteInput = document.getElementById('account-note-input');
   const accountNoteStatus = document.getElementById('account-note-status');
   const accountNoteSave = document.getElementById('account-note-save');
+  const accountNoteTooltip = document.getElementById('account-note-tooltip');
   const sessionId = Number(document.querySelector('main').dataset.sessionId);
   let selectedUsername = null;
   let selectedPerson = null;
+  let accountNoteTooltipButton = null;
   let relationshipFilter = 'all';
+
+  const hideAccountNoteTooltip = () => {
+    accountNoteTooltipButton?.removeAttribute('aria-describedby');
+    accountNoteTooltipButton = null;
+    accountNoteTooltip.hidden = true;
+  };
+  const showAccountNoteTooltip = button => {
+    const savedNote = button.dataset.note;
+    if (!savedNote) { hideAccountNoteTooltip(); return; }
+    accountNoteTooltipButton?.removeAttribute('aria-describedby');
+    accountNoteTooltipButton = button;
+    accountNoteTooltip.textContent = savedNote;
+    accountNoteTooltip.hidden = false;
+    button.setAttribute('aria-describedby', 'account-note-tooltip');
+    requestAnimationFrame(() => {
+      if (accountNoteTooltipButton !== button) return;
+      const anchor = button.getBoundingClientRect();
+      const popup = accountNoteTooltip.getBoundingClientRect();
+      const edge = 12;
+      const gap = 9;
+      const left = Math.max(edge, Math.min(anchor.left, window.innerWidth - popup.width - edge));
+      const fitsBelow = anchor.bottom + gap + popup.height <= window.innerHeight - edge;
+      const top = fitsBelow ? anchor.bottom + gap : Math.max(edge, anchor.top - popup.height - gap);
+      accountNoteTooltip.style.left = left + 'px';
+      accountNoteTooltip.style.top = top + 'px';
+    });
+  };
+  accountNoteTooltip.addEventListener('pointerleave', hideAccountNoteTooltip);
 
   document.getElementById('everyone-count').textContent = people.length;
   document.getElementById('friends-count').textContent = people.filter(person => person.dataset.followsYou === 'true').length;
@@ -468,7 +502,11 @@
       for (const matchingPerson of people) {
         if (matchingPerson.dataset.username.toLocaleLowerCase() !== person.dataset.username.toLocaleLowerCase()) continue;
         matchingPerson.dataset.note = note;
-        matchingPerson.querySelector('.username').title = note;
+        const usernameButton = matchingPerson.querySelector('.username');
+        usernameButton.dataset.note = note;
+        if (note) usernameButton.setAttribute('aria-label', '@' + matchingPerson.dataset.username + '. Note: ' + note);
+        else usernameButton.removeAttribute('aria-label');
+        if (accountNoteTooltipButton === usernameButton) showAccountNoteTooltip(usernameButton);
       }
       if (selectedPerson === person) accountNoteStatus.textContent = 'Saved for this username across sessions.';
     } catch (error) {
@@ -873,7 +911,14 @@
   }
 
   for (const person of people) {
-    person.querySelector('.username').addEventListener('click', () => {
+    const usernameButton = person.querySelector('.username');
+    usernameButton.addEventListener('pointerenter', () => showAccountNoteTooltip(usernameButton));
+    usernameButton.addEventListener('pointerleave', event => {
+      if (event.relatedTarget !== accountNoteTooltip && !accountNoteTooltip.contains(event.relatedTarget)) hideAccountNoteTooltip();
+    });
+    usernameButton.addEventListener('focus', () => showAccountNoteTooltip(usernameButton));
+    usernameButton.addEventListener('blur', hideAccountNoteTooltip);
+    usernameButton.addEventListener('click', () => {
       const username = person.dataset.username;
       const profileUrl = person.dataset.url;
       const timestamp = Number(person.dataset.followedAt);
